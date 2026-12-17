@@ -12,8 +12,8 @@ describe("story", () => {
     expect(storyFormSchema.safeParse({ ...ok, body: "", status: "published" }).success).toBe(false);
     expect(storyFormSchema.safeParse({ ...ok, body: "", status: "draft" }).success).toBe(true);
   });
-  it("limits tags to 5 and checks the cover URL", () => {
-    expect(storyFormSchema.safeParse({ ...ok, tags: ["a", "b", "c", "d", "e", "f"] }).success).toBe(false);
+  it("limits tags to 10 and checks the cover URL", () => {
+    expect(storyFormSchema.safeParse({ ...ok, tags: ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k"] }).success).toBe(false);
     expect(storyFormSchema.safeParse({ ...ok, coverUrl: "javascript:x" }).success).toBe(false);
     expect(storyFormSchema.safeParse({ ...ok, coverUrl: "/api/uploads/a.png" }).success).toBe(true);
   });

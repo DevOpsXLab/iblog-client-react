@@ -24,6 +24,7 @@ import { Bone } from "@/shared/ui/states";
 import { toast } from "@/shared/ui/toast";
 
 const MAX_COVER = 5 * 1024 * 1024;
+const COVER_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 const grow = (el: HTMLTextAreaElement | null) => {
   if (!el) return;
   el.style.height = "auto";
@@ -53,7 +54,7 @@ function TopicsInput({ value, onChange }: { value: string[]; onChange: (v: strin
           </button>
         </span>
       ))}
-      {value.length < 5 ? (
+      {value.length < 10 ? (
         <input
           value={draft}
           aria-label="Add a topic"
@@ -68,7 +69,7 @@ function TopicsInput({ value, onChange }: { value: string[]; onChange: (v: strin
           }}
         />
       ) : (
-        <span className="self-center font-mono text-[11px] text-muted">Up to 5 topics</span>
+        <span className="self-center font-mono text-[11px] text-muted">Up to 10 topics</span>
       )}
       <span className="idx ml-auto self-center text-[11px]">{value.length}/5</span>
     </div>
@@ -108,6 +109,32 @@ function PublishDialog({
     </span>
   );
   const timeOk = !later || (!!publishAt && !form.formState.errors.publishAt);
+  const uploadCover = async (f: File) => {
+    if (!COVER_TYPES.includes(f.type)) return setErr("Use a PNG, JPG, WebP or GIF image.");
+    if (f.size > MAX_COVER) return setErr("Image must be 5 MB or smaller.");
+    setErr("");
+    setUploading(true);
+    try {
+      form.setValue("coverUrl", await engagementRepository.upload(f), { shouldDirty: true });
+    } catch (x) {
+      toast.error(x);
+    } finally {
+      setUploading(false);
+    }
+  };
+  const uploadRef = useRef(uploadCover);
+  uploadRef.current = uploadCover;
+  useEffect(() => {
+    if (!open) return;
+    const onPaste = (e: ClipboardEvent) => {
+      const f = Array.from(e.clipboardData?.files ?? []).find((x) => x.type.startsWith("image/"));
+      if (!f) return;
+      e.preventDefault();
+      void uploadRef.current(f);
+    };
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, [open]);
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -129,6 +156,12 @@ function PublishDialog({
               </div>
               <div className={stepBody}>
                 <label
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const f = e.dataTransfer.files?.[0];
+                    if (f) void uploadCover(f);
+                  }}
                   className={`flex aspect-[16/9] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-[var(--radius-sm)] border border-dashed border-line-strong p-6 text-center font-mono text-[12px] text-muted has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${cover ? "" : "hatch"}`}
                 >
                   {cover ? (
@@ -136,26 +169,17 @@ function PublishDialog({
                   ) : (
                     <>
                       <ImageIcon className="mb-2 size-6" aria-hidden />
-                      {uploading ? "Uploading…" : "Drop a cover image (PNG, JPG, WebP, GIF · max 5 MB)"}
+                      {uploading ? "Uploading…" : "Drop, paste or pick a cover image (PNG, JPG, WebP, GIF · max 5 MB)"}
                     </>
                   )}
                   <input
                     type="file"
                     accept="image/png,image/jpeg,image/webp,image/gif"
                     className="sr-only"
-                    onChange={async (e) => {
+                    onChange={(e) => {
                       const f = e.target.files?.[0];
-                      if (!f) return;
-                      if (f.size > MAX_COVER) return setErr("Image must be 5 MB or smaller.");
-                      setErr("");
-                      setUploading(true);
-                      try {
-                        form.setValue("coverUrl", await engagementRepository.upload(f), { shouldDirty: true });
-                      } catch (x) {
-                        toast.error(x);
-                      } finally {
-                        setUploading(false);
-                      }
+                      e.target.value = "";
+                      if (f) void uploadCover(f);
                     }}
                   />
                 </label>
@@ -184,7 +208,7 @@ function PublishDialog({
                 {status(tags.length > 0)}
               </div>
               <div className={stepBody}>
-                <p className="font-mono text-[11px] text-muted">Up to 5 topics.</p>
+                <p className="font-mono text-[11px] text-muted">Up to 10 topics.</p>
                 <div className="mt-2">
                   <TopicsInput value={tags} onChange={(v) => form.setValue("tags", v, { shouldDirty: true })} />
                 </div>

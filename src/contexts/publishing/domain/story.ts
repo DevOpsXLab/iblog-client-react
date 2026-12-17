@@ -36,7 +36,7 @@ export const storyFormSchema = z
     publishAt: z.string(),
     publicationId: z.number().int().min(0),
     coverUrl: z.string().trim().refine(okUrl, "Use an uploaded image or an http(s) URL"),
-    tags: z.array(z.string()).refine((t) => normTags(t).length <= 5, "Up to 5 topics"),
+    tags: z.array(z.string()).refine((t) => normTags(t).length <= 10, "Up to 10 topics"),
   })
   .refine((v) => v.status === "draft" || v.body.trim().length > 0, { path: ["body"], message: "Write something before publishing" })
   .refine((v) => v.status !== "scheduled" || isFuture(v.publishAt), { path: ["publishAt"], message: "Pick a time in the future" });
